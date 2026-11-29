@@ -2,6 +2,19 @@
 
 This report documents the companion server performance. The graphical client has not been separately benchmarked. The [server repository](https://github.com/vanPThomas/FreiaThiwi) is the canonical home of server performance results.
 
+## Benchmark highlights — v0.6.0
+
+| Sustained single-room workload | Hazuki (2009) | Celeron-chan (~2000) |
+|---|---:|---:|
+| Active clients / duration | 20 / 10 min | 20 / 10 min |
+| Verified deliveries (including sender echoes) | 240,000 | 240,000 |
+| Delivery errors | 0 | 0 |
+| Average server CPU during messaging | 2.89% | ~15.23% |
+| Peak sampled server RSS | 11.38 MiB | 9.91 MiB |
+| Median / p95 peer latency | 9.39 / 14.83 ms | 16.01 / 23.67 ms |
+
+Both machines passed the same requested workload, including one reconnect round per client before messaging. The legacy machine ran the normal server natively, with no source changes or reduced cryptographic work factors. These are workload-specific LAN results, not minimum hardware requirements or a security audit. CPU measurement methods and operating environments differ; see the detailed methodology below.
+
 ## Hazuki — Dell Inspiron 1545 (2009)
 
 Freia Thiwi is designed to make self-hosted messaging practical on modest hardware. This benchmark records the actual resource use of the full server release, not a reduced test build.
@@ -175,34 +188,41 @@ The sustained 20-user run met the proposed targets for delivery integrity, CPU, 
 
 The manual two-client workload did not record message counts, exact sizes, traffic rate or delivery latency. The automated workloads provide controlled message rates and verified deliveries, but the 50-user result shows that tail latency can become unacceptable even with complete delivery. Further testing should investigate the source of intermittent delays and include longer runs, multiple rooms, cold-start comparisons and concurrent authentication under traffic.
 
-Freia Thiwi targets small, independently hosted groups, rather than a city-scale centralized service. These results demonstrate practical performance on the tested 2009 laptop. They do not establish universal minimum requirements. The next experimental compatibility target is Celeron-chan, described below. Its Linux environment is now operational, but Freia Thiwi has **not yet** been built or run on it.
+Freia Thiwi targets small, independently hosted groups, rather than a city-scale centralized service. These results demonstrate practical performance on the tested 2009 laptop. They do not establish universal minimum requirements. The subsequent Celeron-chan experiment, described below, extends these measured results to a native 32-bit pre-SSE2 system from approximately 2000.
 
-## Celeron-chan — experimental legacy hardware target (circa 2000)
+## Celeron-chan — native 32-bit server benchmark (circa 2000)
 
-**Status (28 November 2026): operating system and test environment verified; Freia Thiwi testing pending.** Initial compatibility testing is planned for 29 November 2026. No Freia Thiwi executable has yet been built or run on this machine, and no server or graphical-client performance results are available.
+**Status (29 November 2026): native build, functional testing and all four automated benchmarks passed.**
 
-Following the measured Hazuki benchmarks, Celeron-chan is the next step in exploring the lower hardware limits of the project. This is a genuine early-2000s physical computer, not an emulator, virtual machine or artificially resource-limited modern system. The objective is to determine whether the normal v0.6.0 server can operate on a 32-bit, pre-SSE2 processor without disabling features or reducing cryptographic parameters.
+> **651 MHz single-core CPU · 384 MiB installed RAM · 155.4 KiB executable · 20 active users · 240,000 verified deliveries in 10 minutes · ~15.23% average server CPU · 9.91 MiB peak sampled RSS · 23.67 ms p95 peer latency.**
 
-### Verified hardware and software configuration
+Celeron-chan is a physical desktop from approximately 2000, retained as a retro CD player and experimental test bed. The normal v0.6.0 server was compiled and executed natively on its original processor, without source changes, reduced functionality or reduced cryptographic work factors. This establishes compatibility with this specific pre-SSE2 system, not a universal minimum hardware requirement.
+
+### Test hardware and software
 
 | Component | Configuration |
 |---|---|
-| System | Desktop PC from around 2000; retained in service as a retro CD player and experimental test bed |
+| System | Desktop PC from around 2000; approximately 26 years old at test time |
 | CPU | Intel Pentium III (Coppermine), as reported by Linux; 651.459 MHz, 1 core / 1 thread; historically known as Celeron-chan |
 | CPU identification | Family 6, model 8, stepping 6; 256 KiB reported cache; exact retail CPU model not independently confirmed |
 | Architecture | 32-bit x86 (`i686`); MMX and SSE; no SSE2, AVX or AES-NI |
 | RAM | 384 MiB installed; 367 MiB reported usable by Linux |
 | Storage | Separate 200 GB nominal mechanical HDD (186.31 GiB); ext3 filesystem of approximately 4 GiB; original Windows XP disk retained separately |
 | OS / kernel | Tiny Core Linux CorePlus 17.1 (x86); Linux `6.18.35-tinycore`, built 19 June 2026 |
-| Desktop | Xvesa / FLWM; responsive during initial interactive use (qualitative observation) |
-| Swap | 80 MiB zram (priority -2) + 1,024 MiB HDD swap file (priority -3); 1,104 MiB total as reported by `free -m` |
-| Network | Wired Ethernet; remote OpenSSH login from Marilyn verified after reboot |
-| Build tools / libraries | C++ compiler, CMake and required development libraries not yet validated; OpenSSL runtime extension loaded for SSH |
-| Freia Thiwi build | Pending; target release `v0.6.0` |
+| Desktop | Xvesa / FLWM, running during server tests |
+| Swap | 80 MiB zram (priority -2) + 1,024 MiB HDD swap file (priority -3); 1,104 MiB configured |
+| Network | Wired Ethernet; OpenSSH remote administration; external load generator on Marilyn |
+| Build tools | GCC/G++ 15.2.0; GNU Make 4.4.1; CMake 3.31.5 |
+| Libraries | OpenSSL 3.5.9 development headers/pkg-config; `openssl version` reported 3.5.2 runtime; SQLite 3.45.2 development version |
+| Build configuration | Native Release, `-march=pentium3`, `-j1` |
+| Native build time | **160.71 s** wall time (153.47 s user, 5.21 s system) |
+| Server executable | 155.4 KiB (rounded `ls -lh` output); dynamically linked 32-bit executable; all dependencies resolved by `ldd` |
+
+The tested source archive (`FreiaThiwi-v0.6.0-celeron-source.tar.gz`) matches the CMake and source/header files in the supplied project snapshot byte for byte. Its SHA-256 is `8d6d8454b9b05e0de803971fba1437cb37b2de7c457d11020e72c8243a29a745`. The archive contains no Git metadata, so its exact commit was not independently established on the target. The OpenSSL header/runtime version discrepancy is recorded rather than assuming the linked server library is 3.5.9. The actual runtime version within the server process was not separately queried. Executable size excludes shared libraries and databases.
 
 ### Operating system baseline — 28 November 2026
 
-The installed system booted directly from the HDD without the installation CD. The following snapshot was taken with the graphical desktop and OpenSSH available, immediately after a successful reboot and remote login. These are **whole-system memory figures before installing the development toolchain or starting Freia Thiwi**, not server process measurements.
+The installed system booted directly from the HDD without the installation CD. Persistent hostname, SSH access and both swap devices were verified after reboot. These are whole-system figures before installing the development toolchain or starting the server.
 
 | Metric (`free -m`) | Observed value |
 |---|---:|
@@ -212,37 +232,148 @@ The installed system booted directly from the HDD without the installation CD. T
 | Shared RAM | 23 MiB |
 | Buffers / cache | 79 MiB |
 | Available RAM | 299 MiB |
-| Configured swap | 1,104 MiB |
-| Swap used | 0 MiB |
+| Configured swap / used swap | 1,104 / 0 MiB |
 
-Persistent hostname, SSH access and both swap devices were verified after reboot. The desktop remained responsive during initial use. These observations establish a working Linux environment, not compatibility with the Freia Thiwi application or its dependencies.
+### Native build and manual functional test — 29 November 2026
 
-### Planned compatibility and benchmark procedure
+The server started successfully, initialized its SQLite storage and listened for connections. Startup after entering the server password appeared almost instantaneous to the operator; no precise startup or key-derivation timing was recorded. Two external graphical clients created/joined a password-protected room and exchanged messages. Room creation/joining was subjectively around one second, and ordinary message exchange had no perceptible delay. These are qualitative observations, not instrumented latency measurements.
 
-1. Verify that the C++ toolchain, CMake, OpenSSL and SQLite dependencies support the processor's actual instruction set. Record versions, build flags and the exact source revision.
-2. Attempt a native Release build of the normal server (`-j1`); record build success or failure, duration, memory/swap use, executable size and architecture. If cross-compilation is required, document it separately.
-3. Start the server with a disposable database; measure idle RSS, PSS/USS where available, CPU usage, process threads and swap. Verify account creation/login, room creation/joining, encrypted messaging, membership updates, reconnects and persisted encrypted history from external clients.
-4. Generate controlled traffic from a separate LAN workstation with synthetic accounts and messages. Begin with two users, then increase to five and ten if stable. Attempt Hazuki's sustained 20-user workload only if the smaller runs justify it. Use one room, 256-byte message bodies and one submission per second per user for comparable workloads; record actual durations and any timeout changes.
-5. Record verified peer deliveries and sender echoes, missing/duplicate/invalid deliveries, disconnects, setup/authentication times, end-to-end latency (median, p95, p99 and maximum), CPU, RSS, disk I/O, system I/O wait and swap activity using the tools available on Tiny Core. Report incomplete or failed runs as such.
+| Measurement | Idle, no clients | Two clients, after messaging |
+|---|---:|---:|
+| RSS | 7,840 KiB (7.66 MiB) | 8,076 KiB (7.89 MiB) |
+| PSS | 4,637 KiB (4.53 MiB) | 4,756 KiB (4.64 MiB) |
+| USS (Private_Clean + Private_Dirty) | 4,044 KiB (3.95 MiB) | 4,148 KiB (4.05 MiB) |
+| Virtual memory | 12,992 KiB | 13,124 KiB |
+| Server swap | 0 KiB | 0 KiB |
+| Server threads | 1 | 1 |
+| Server CPU | 0.0% in three `top` samples | Not measured |
 
-No weaker encryption, reduced key derivation work factors or security-related shortcuts will be introduced to achieve compatibility. Any required portability changes will be documented along with their exact revision. The graphical client is not assumed to run on Celeron-chan; its graphics and CPU requirements must be assessed separately. This experiment is not a security audit, production deployment recommendation or claim of minimum supported hardware.
+RSS increased by only 236 KiB during the manual test. At server idle, `free -m` reported 51 MiB used, 99 MiB free, 217 MiB buffers/cache, 281 MiB available and zero system swap usage. The desktop and two SSH sessions were running. No separate graphical-client resource measurements were taken.
 
-### Results
+### Automated stress tests — 29 November 2026
 
-| Test | Status |
-|---|---|
-| Linux HDD boot, desktop, network and persistent SSH/swap | Verified |
-| Native Freia Thiwi v0.6.0 build | Pending |
-| Server startup and idle measurements | Pending |
-| End-to-end encrypted communication | Pending |
-| Automated load and latency measurements | Pending |
-| Graphical client compatibility | Not tested |
+The same private headless C++ stress tester and separate LAN workstation (Marilyn) used for Hazuki generated four workloads. Each used one password-protected room, 256-byte message bodies and one submission per second per simulated client. All room members, including the sender, receive a copy of each submission. The final run included one full sequential reconnect/login/rejoin round for all twenty clients **before** the messaging phase. Setup, traffic and final drain were timed separately. The tester is internal and is not distributed with either public repository.
+
+| Metric | 5 users | 10 users | 20 users | 20 users (sustained) |
+|---|---:|---:|---:|---:|
+| Active send phase | 60 s | 60 s | 60 s | 600 s |
+| Authenticated / joined | 5 / 5 | 10 / 10 | 20 / 20 | 20 / 20 |
+| Submitted messages | 300/300 | 600/600 | 1,200/1,200 | 12,000/12,000 |
+| Verified peer deliveries | 1,200/1,200 | 5,400/5,400 | 22,800/22,800 | 228,000/228,000 |
+| Verified sender echoes | 300/300 | 600/600 | 1,200/1,200 | 12,000/12,000 |
+| Total verified deliveries | **1,500** | **6,000** | **24,000** | **240,000** |
+| Achieved submissions/s | 5 | 10 | 20 | 20 |
+| Requested deliveries/s (including echoes) | 25 | 100 | 400 | 400 |
+| Average server CPU, inferred traffic window | 1.82% | 4.84% | 15.11% | **15.23%** |
+| Highest sampled server CPU, inferred traffic window | 2.48% | 5.42% | 16.10% | 16.58% |
+| Highest sampled server CPU, setup | 97.10% | 98.07% | 97.60% | 97.60% |
+| Peak sampled RSS | 8,216 KiB (8.02 MiB) | 8,420 KiB (8.22 MiB) | 8,780 KiB (8.57 MiB) | **10,148 KiB (9.91 MiB)** |
+| Median peer latency | 32.28 ms | 13.58 ms | 15.92 ms | 16.01 ms |
+| p95 peer latency | 41.57 ms | 20.52 ms | 23.19 ms | **23.67 ms** |
+| p99 peer latency | 43.70 ms | 37.04 ms | 42.52 ms | 44.07 ms |
+| Maximum peer latency | 91.21 ms | 103.29 ms | 115.54 ms | 148.99 ms |
+| p95 sender echo latency | 41.66 ms | 20.69 ms | 64.31 ms | 64.05 ms |
+| Final delivery drain | 0.300 s | 0.300 s | 0.303 s | 0.300 s |
+| Setup time | 9.466 s | 17.058 s | 32.666 s | 62.152 s |
+| Successful client reconnects | 0 (not requested) | 0 (not requested) | 0 (not requested) | 20 |
+| Missing, duplicate, invalid or wrong-room deliveries | 0 | 0 | 0 | 0 |
+| Protocol errors, unexpected disconnects or failed sends | 0 | 0 | 0 | 0 |
+| Peak sampled server swap | 0 KiB | 0 KiB | 0 KiB | 0 KiB |
+| Tester result | PASS | PASS | PASS | PASS |
+
+Across all four runs, **14,100 original messages produced 271,500 verified deliveries** (257,400 peer deliveries and 14,100 sender echoes), with no recorded delivery errors. These counts are application-level message copies, not TCP packets or distinct messages. The per-interval CSVs independently agree with the summary totals and report zero errors throughout. Maximum outstanding delivery copies at the tester's traffic reporting points were 5, 10, 27 and 40, respectively; larger transient backlogs between reports cannot be excluded.
+
+#### Sustained 20-user benchmark: resource details
+
+| Measurement | Result |
+|---|---:|
+| Resource-monitoring samples / span | 330 / 680 s |
+| Setup time (including reconnect round) | 62.152 s |
+| Average traffic CPU (userspace / kernel) | 4.60% / 10.62% (rounded independently) |
+| System-wide I/O wait, inferred traffic window | 13.63% average |
+| System-wide idle CPU, inferred traffic window | 57.42% average |
+| RSS before setup | 8,780 KiB |
+| RSS at inferred traffic start | 8,228 KiB (8.04 MiB) |
+| Final / peak sampled RSS | 10,148 KiB (9.91 MiB) |
+| RSS growth from inferred traffic start | 1,920 KiB (1.88 MiB) |
+| Final unchanged RSS interval | 304 s of monitoring, including the end of traffic and post-test idle |
+| Server threads / swap | 1 / 0 KiB throughout recorded samples |
+
+RSS initially increased, reached a plateau at 10,144 KiB, then increased by only 4 KiB to 10,148 KiB and remained unchanged for the final 304 seconds of monitoring. This shows an observed RSS plateau under the tested workload; it does not prove absence of leaks under other workloads or unlimited history. The same server PID remained observable at 0% CPU after traffic ended.
+
+#### Setup and authentication timing (p95)
+
+| Operation | 5 users | 10 users | 20 users | 20 users (sustained) |
+|---|---:|---:|---:|---:|
+| TCP connection / handshake | 4.002 ms | 4.185 ms | 4.050 ms | 21.677 ms |
+| Account creation | 73.817 ms | 62.856 ms | 56.756 ms | 57.177 ms |
+| Account login | — | — | — | 44.661 ms |
+| Room creation or connection | 2,819.006 ms | 2,817.553 ms | 1,649.297 ms | 1,557.976 ms |
+
+Setup is sequential, not a simultaneous account-creation burst. Room password derivation is a likely major contributor to setup CPU usage, but individual server operations have not been profiled. Message traffic does not repeat the room password derivation for each message. Expensive authentication work should not be weakened to improve legacy hardware benchmarks. Future tests should assess whether setup operations delay established conversations.
+
+### Comparison — identical sustained workload on Hazuki and Celeron-chan
+
+| Metric | Hazuki (2009) | Celeron-chan (~2000) |
+|---|---:|---:|
+| CPU | Celeron 900, 2.20 GHz | Coppermine, 651 MHz |
+| Architecture / installed RAM | x86-64 / 4 GB | i686 / 384 MiB |
+| Idle RSS | 9.02 MiB | 7.66 MiB |
+| Active clients / duration | 20 / 600 s | 20 / 600 s |
+| Successful reconnects | 20 | 20 |
+| Original messages / verified deliveries | 12,000 / 240,000 | 12,000 / 240,000 |
+| Delivery success / errors | 100% / 0 | 100% / 0 |
+| Average / peak sampled traffic CPU | 2.89% / 4.00% | 15.23% / 16.58% |
+| Peak sampled RSS | 11.38 MiB | 9.91 MiB |
+| Peer latency p50 / p95 | 9.39 / 14.83 ms | 16.01 / 23.67 ms |
+| Peer latency p99 / maximum | 33.89 / 114.63 ms | 44.07 / 148.99 ms |
+| Setup duration | 14.428 s | 62.152 s |
+| Final drain | 0.30 s | 0.30 s |
+| Swap | No system swap activity recorded | No server swap recorded |
+
+The older computer required more CPU time and longer setup, but maintained responsive steady-state messaging at the same requested workload. Its p95 peer latency was below 24 ms and its maximum below 150 ms. Different architectures, operating systems, toolchains, shared libraries and measurement methods prevent attributing the differences to CPU speed or hardware alone. RSS is not equivalent to private memory; the smaller RSS on Celeron-chan does not imply a smaller USS/PSS.
+
+### Measurement methodology and limitations
+
+The four automated runs reused PID 5901 and the same test environment, following the manual test; they are warm-process runs rather than independent cold starts. Resource samples were collected approximately every two seconds using `/proc/<pid>/stat`, `/proc/stat` and `/proc/<pid>/status`. Process CPU is the change in user + system ticks divided by the change in total system CPU ticks on this single-core system (excluding guest fields to avoid double counting); averages use cumulative counter differences rather than an unweighted mean of interval percentages. I/O wait is the system-wide iowait counter divided by total system CPU ticks. Peak CPU is the largest interval average, not instantaneous utilization. RSS is taken from `VmRSS`, not inferred from the virtual address space or the `/proc/<pid>/stat` RSS field.
+
+The recorded timestamps differ by approximately two hours between hosts; no synchronized clock reference was recorded. Traffic windows were inferred from the CPU activity pattern and known test durations, with elapsed monitoring windows of 25–88 s, 33–94 s, 48–108 s and 77–678 s, respectively. Boundary intervals can include a small amount of setup, idle or drain time, so CPU and I/O-wait estimates are approximate. Latencies are measured on the load generator's own clock and do not require cross-host time synchronization. I/O wait and occasional uninterruptible process states are consistent with storage waiting, but the logs do not establish a disk bottleneck or measure process-attributed disk throughput. Automated PSS/USS and whole-system swap activity were not recorded. No 50-user test was conducted on Celeron-chan.
+
+### Reproducing the workload
+
+On the legacy host, install the native compiler and required development extensions for Tiny Core, then build the normal release source:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-march=pentium3"
+time cmake --build build -j1
+```
+
+Run the server from a dedicated benchmark directory with disposable credentials and database. On the server host, in a separate terminal, use the following monitoring loop (assuming one server process):
+
+```bash
+pid=$(pidof freia-thiwi)
+while [ -r /proc/$pid/status ]; do
+    date +%s
+    cat /proc/$pid/stat
+    head -n 1 /proc/stat
+    grep -E 'VmRSS|VmHWM|VmSwap|Threads' /proc/$pid/status
+    sleep 2
+done | tee benchmark-monitor.txt
+```
+
+Run a compatible load generator on a separate LAN workstation. The internal tester parameters were `--rooms 1 --rate 1 --message-size 256`, with `--clients 5`, `10` or `20` and `--duration 60`; the endurance test used `--clients 20 --duration 600 --reconnect-rounds 1`. These document the workload rather than provide a publicly runnable automated test. Synchronize clocks and record disk I/O, system swap activity and cold-start runs for future comparisons.
+
+### Interpretation and next steps
+
+The experiment exceeded its original goal of compiling and running the normal server on very old hardware. A sustained twenty-person single-room workload at one message per person per second is deliberately aggressive: every participant submits 600 messages over ten minutes. Real conversations generally include idle readers and irregular sending rates, so connected-user count alone is not equivalent to this active workload. Distribution across rooms also reduces fan-out. These results do not establish the maximum number of connected users, worst-case latency during concurrent authentication, production readiness or cryptographic security. The graphical client was run on external hardware and has not been tested on Celeron-chan.
+
+Future work includes realistic burst/idle traffic, concurrent authentication during messaging, multiple rooms, longer endurance tests and overload/recovery on Yuriko. Repeat measurements on security-hardened releases without reducing cryptographic parameters. The legacy compatibility milestone demonstrates the project's hardware-reuse goal for v0.6.0; it is not a promise that all future builds will support this processor.
 
 ## Other hardware targets
 
 | System | Status |
 |---|---|
 | Yuriko — Dell OptiPlex 780 | Planned; no benchmark results yet |
-| Celeron-chan — 651 MHz Coppermine, 384 MiB RAM | Linux environment verified; experimental 32-bit server testing pending (see above) |
+| Celeron-chan — 651 MHz Coppermine, 384 MiB RAM | Native server build and all four automated benchmarks passed (see above); graphical client not tested |
 
 Future hardware and release results can be added here without expanding the main README.
