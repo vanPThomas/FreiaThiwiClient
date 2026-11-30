@@ -22,20 +22,25 @@ This release completes the initial **`PROT5` chatroom workflow** (creation, join
 
 ## Performance on older hardware
 
-The companion v0.6.0 server was tested on **Hazuki**, a 2009 Dell Inspiron 1545 with a single-core 2.20 GHz Celeron 900, 4 GB DDR2 and a mechanical HDD (no AES-NI). The graphical client participated in the initial manual test; the automated tests used a private headless protocol client. These figures measure the **server**, not the graphical client.
+The graphical client participated in manual functional testing; automated results measure the companion server only.
 
-| Workload / measurement | Result |
-|---|---:|
-| Server executable (unstripped Release build) | 154 KiB |
-| Idle server RSS | 9.02 MiB |
-| 2 users, manual messaging (20 s) | 0.10% average CPU; 9.38 MiB RSS |
-| 20 active users, one room (10 min) | **240,000 verified deliveries; 0 missing** |
-| 20-user server CPU / peak RSS / p95 peer latency | **2.89% / 11.38 MiB / 14.83 ms** |
-| 50 active users, one room (60 s) | 150,000 verified deliveries; 0 missing; p95 peer latency 3.67 s |
+The unmodified v0.6.0 server was tested on three repurposed computers, including a native 32-bit, pre-SSE2 system from approximately 2000.
 
-The automated runs used 256-byte message bodies at one submission per second per user; delivery totals include sender echoes. The 50-user run passed delivery checks but exhibited multi-second tail latency. These are workload-specific LAN results, not minimum hardware requirements or maximum capacity guarantees.
+| Test host / workload | Verified deliveries | Server CPU / peak RSS / p95 peer latency |
+|---|---:|---|
+| Hazuki (2009), 2.20 GHz single-core Celeron, HDD; 20 users, 10 min | 240,000 | 2.89% / 11.38 MiB / 14.83 ms |
+| Celeron-chan (~2000), 651 MHz single-core Coppermine, 384 MiB RAM, HDD; 20 users, 10 min | 240,000 | ~15.23% / 9.91 MiB / 23.67 ms |
+| Yuriko (2009), Core 2 Quad Q9400, HDD; 50 users, 60 s | 150,000 | 6.20% / 13.14 MiB / 41.40 ms |
+| Yuriko, RAM-backed SQLite; 200 users, 60 s, 1 msg/s/user | 2,400,000 | 58.93% / 13.59 MiB / 17.65 ms |
+| Yuriko, RAM-backed SQLite; 200 users, 60 s, 1.5 msg/s/user | 3,599,800 | 86.48% / 13.58 MiB / 12.66 ms |
 
-**[Read the full benchmark report → BENCHMARKS.md](BENCHMARKS.md)** for hardware details, all measurements, methodology and limitations.
+The sustained 20-user workloads included a reconnect round before messaging. CPU percentages refer to one core; RSS is sampled server process memory, excluding separate filesystem and socket-buffer memory. All workloads above verified every delivery expected from actual sends; the final row formally failed because 17,999 of 18,000 planned original messages were sent.
+
+Yuriko's nine-run campaign verified **12,918,400 delivery copies**, including an incomplete HDD-backed overload test. At higher load the mechanical HDD caused severe congestion, while the RAM-backed experiments isolated single-thread CPU saturation at approximately 70,000 verified deliveries/s. RAM-backed storage is volatile and is **not** a production durability configuration.
+
+The automated tests used a private headless protocol client on a separate LAN workstation, with 256-byte message bodies. Delivery totals include sender echoes, not just distinct original messages. These are server-side, workload-specific results, not graphical-client performance, minimum hardware requirements, maximum capacity guarantees or a security audit.
+
+**[Read the full benchmark report → BENCHMARKS.md](BENCHMARKS.md)** for all results, including unsuccessful runs, hardware details, measurement methods and limitations.
 
 ## How the system works
 

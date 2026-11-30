@@ -15,6 +15,8 @@ This report documents the companion server performance. The graphical client has
 
 Both machines passed the same requested workload, including one reconnect round per client before messaging. The legacy machine ran the normal server natively, with no source changes or reduced cryptographic work factors. These are workload-specific LAN results, not minimum hardware requirements or a security audit. CPU measurement methods and operating environments differ; see the detailed methodology below.
 
+The subsequent Yuriko campaign (30 November 2026) verified **12,918,400 delivery copies across nine runs** on a 2009 Core 2 Quad desktop. With its mechanical HDD, the highest tested responsive single-room workload was 50 active users (2,500 offered deliveries/s, p95 41.40 ms). A RAM-backed SQLite diagnostic run with 200 users approached 60,000 deliveries/s at 12.66 ms p95, with one planned original send omitted but every actual delivery verified. At 80,000 offered deliveries/s, one core saturated and observed throughput was about 70,000/s. The RAM-backed results do not demonstrate durable storage performance; see the Yuriko section for failures, methodology and limitations.
+
 ## Hazuki — Dell Inspiron 1545 (2009)
 
 Freia Thiwi is designed to make self-hosted messaging practical on modest hardware. This benchmark records the actual resource use of the full server release, not a reduced test build.
@@ -367,13 +369,144 @@ Run a compatible load generator on a separate LAN workstation. The internal test
 
 The experiment exceeded its original goal of compiling and running the normal server on very old hardware. A sustained twenty-person single-room workload at one message per person per second is deliberately aggressive: every participant submits 600 messages over ten minutes. Real conversations generally include idle readers and irregular sending rates, so connected-user count alone is not equivalent to this active workload. Distribution across rooms also reduces fan-out. These results do not establish the maximum number of connected users, worst-case latency during concurrent authentication, production readiness or cryptographic security. The graphical client was run on external hardware and has not been tested on Celeron-chan.
 
-Future work includes realistic burst/idle traffic, concurrent authentication during messaging, multiple rooms, longer endurance tests and overload/recovery on Yuriko. Repeat measurements on security-hardened releases without reducing cryptographic parameters. The legacy compatibility milestone demonstrates the project's hardware-reuse goal for v0.6.0; it is not a promise that all future builds will support this processor.
+Future work includes realistic burst/idle traffic, concurrent authentication during messaging, multiple rooms, longer endurance tests and overload/recovery. The Yuriko saturation campaign below addresses the initial multi-room and overload questions. Repeat measurements on security-hardened releases without reducing cryptographic parameters. The legacy compatibility milestone demonstrates the project's hardware-reuse goal for v0.6.0; it is not a promise that all future builds will support this processor.
 
-## Other hardware targets
+## Yuriko — Dell OptiPlex 780 (2009): storage and CPU saturation
 
-| System | Status |
+**Status (30 November 2026): nine automated runs; six formal passes, two incomplete planned workloads with all actual sends delivered, and one incomplete delivery run.**
+
+> **151 KiB server executable · 12,918,400 verified deliveries across nine runs · 200 clients · approximately 60,000 deliveries/s at millisecond latency with RAM-backed storage · approximately 70,000 deliveries/s under single-core saturation.**
+
+Yuriko is a second-hand office desktop acquired in 2019 for approximately €50 or less. This campaign deliberately exceeds the intended small-community workload to identify bottlenecks in the unmodified v0.6.0 server. The RAM-backed runs are diagnostic only: they remove physical storage latency, not SQLite or cryptography, and do not demonstrate power-loss durability.
+
+### Test hardware and software
+
+| Component | Configuration |
 |---|---|
-| Yuriko — Dell OptiPlex 780 | Planned; no benchmark results yet |
-| Celeron-chan — 651 MHz Coppermine, 384 MiB RAM | Native server build and all four automated benchmarks passed (see above); graphical client not tested |
+| System | Dell OptiPlex 780, firmware A01 (2009-09-01) |
+| CPU | Intel Core 2 Quad Q9400 (Yorkfield), 2.66 GHz, 4 cores / 4 threads |
+| CPU architecture | x86-64, SSE4.1; no AES-NI or AVX |
+| Cache | 128 KiB L1 data and 128 KiB L1 instruction in total; 6 MiB L2 (2 × 3 MiB) |
+| RAM | 4 GB DDR2; 3.7 GiB usable; 1.8 GiB zram swap configured |
+| Storage | Seagate Barracuda 7200.10 ST3160815AS, 160 GB nominal (149 GiB), rotational, ext4 root |
+| OS | Arch Linux, `7.3.6-arch1-1`, headless SSH |
+| Compiler / CMake | GCC 16.2.1 / CMake 4.5.1 |
+| Libraries | OpenSSL 4.1.0; SQLite 3.54.1 |
+| Network | Wired LAN, external load generator on Marilyn; `enp0s25` |
+| Build | Native Release, one build job; tag `v0.6.0`, commit `c1959c5d435bb0bfcd7b6561a6ebab5af5ad77c5` |
+| Build time | 13.064 s wall time (12.008 s user, 0.438 s system) |
+| Executable | 151 KiB (rounded `ls -lh` output); dynamic dependencies resolved |
 
-Future hardware and release results can be added here without expanding the main README.
+The HDD is believed to be the original drive, but its installation date is unconfirmed. SMART reported 24,171 power-on hours, 1,096 power cycles, 35°C, zero reallocated/pending/uncorrectable sectors, zero CRC errors and no logged errors; overall status PASSED. This does not guarantee future health or exclude mechanical wear. The results are consistent with an ordinary rotational drive's transactional I/O limitations rather than requiring a faulty disk explanation.
+
+### Idle baseline
+
+| Measurement | Result |
+|---|---:|
+| RSS (`smaps_rollup`) | 11,640 KiB (11.37 MiB) |
+| PSS | 4,757 KiB (4.65 MiB) |
+| USS (Private_Clean + Private_Dirty) | 3,388 KiB (3.31 MiB) |
+| Virtual memory | 18,324 KiB |
+| Threads / process swap | 1 / 0 KiB |
+| CPU | 0% over five two-second `pidstat` samples |
+
+The idle `pidstat` RSS was 11,344 KiB; the baseline above uses the separate `/proc` snapshot. The initial TCP connection attempt was blocked by the host firewall and did not generate traffic; it is excluded from the nine workload runs.
+
+### Workload and delivery integrity
+
+All nine runs used 60-second send phases, 256-byte message bodies, the normal authenticated protocol, and a separate headless load generator on Marilyn. Clients were distributed evenly across the specified rooms. A delivery is a verified application-level copy, including the sender echo, not a TCP packet or a distinct original message. For equal-sized rooms, the offered copy rate is `clients × rate × clients / rooms`.
+
+| Storage | Clients / rooms / msg/s per user | Originals sent / planned | Expected copies for actual sends | Verified peer copies | Verified echoes | Total verified | Unverified at deadline | Tester status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HDD | 20 / 1 / 1 | 1,200 / 1,200 | 24,000 | 22,800 | 1,200 | 24,000 | 0 | PASS |
+| HDD | 50 / 1 / 1 | 3,000 / 3,000 | 150,000 | 147,000 | 3,000 | 150,000 | 0 | PASS |
+| HDD | 100 / 1 / 1 | 6,000 / 6,000 | 600,000 | 594,000 | 6,000 | 600,000 | 0 | PASS |
+| HDD | 200 / 1 / 1 | 12,000 / 12,000 | 2,400,000 | 593,020 | 2,980 | 596,000 | 1,804,000 | FAIL |
+| HDD | 100 / 4 / 1 | 6,000 / 6,000 | 150,000 | 144,000 | 6,000 | 150,000 | 0 | PASS |
+| RAM | 100 / 1 / 1 | 6,000 / 6,000 | 600,000 | 594,000 | 6,000 | 600,000 | 0 | PASS |
+| RAM | 200 / 1 / 1 | 12,000 / 12,000 | 2,400,000 | 2,388,000 | 12,000 | 2,400,000 | 0 | PASS |
+| RAM | 200 / 1 / 2 | 23,993 / 24,000 | 4,798,600 | 4,774,607 | 23,993 | 4,798,600 | 0 | FAIL |
+| RAM | 200 / 1 / 1.5 | 17,999 / 18,000 | 3,599,800 | 3,581,801 | 17,999 | 3,599,800 | 0 | FAIL |
+
+All clients authenticated and joined in every run; no reconnect rounds were requested. All nine summaries report zero duplicates, invalid or wrong-room deliveries, protocol errors, failed sends and unexpected disconnects. The 200-user HDD run missed 1,794,980 peer deliveries and 9,020 sender echoes by the deadline; whether these were ultimately persisted was not verified. The RAM-backed 1.5 and 2 msg/s/user runs sent one and seven fewer originals than planned, respectively, and formally failed the workload-completeness criterion, but verified every delivery expected from actual sends. The cause of the send-count shortfall was not separately diagnosed.
+
+Across all nine runs, 88,192 original submissions yielded **12,918,400 verified deliveries**, including 1,520,000 HDD-backed and 11,398,400 RAM-backed copies. The totals include the incomplete HDD run and must not be presented as an error-free campaign.
+
+### Latency, throughput and backlog
+
+| Storage | Clients / rooms / rate | Offered copies/s | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) | Setup (s) | Drain (s) | Peak sampled outstanding copies | Verified copies/s incl. drain |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HDD | 20 / 1 / 1 | 400 | 8.636 | 43.314 | 50.285 | 109.306 | 5.537 | 0.300 | 21 | 398 |
+| HDD | 50 / 1 / 1 | 2,500 | 9.640 | 41.395 | 97.724 | 197.408 | 12.679 | 0.326 | 252 | 2,486 |
+| HDD | 100 / 1 / 1 | 10,000 | 1,893.708 | 3,616.402 | 3,775.538 | 3,874.386 | 23.112 | 3.366 | 30,813 | 9,469 |
+| HDD | 200 / 1 / 1 | 40,000 | 30,405.051 | 57,513.318 | 59,859.624 | 60,010.478 | 45.995 | 15.304 | 1,886,209 | 7,915 |
+| HDD | 100 / 4 / 1 | 2,500 | 539.617 | 1,414.303 | 2,251.964 | 2,434.954 | 23.557 | 1.833 | 3,906 | 2,426 |
+| RAM | 100 / 1 / 1 | 10,000 | 11.260 | 31.426 | 31.870 | 33.701 | 21.365 | 0.332 | 246 | 9,945 |
+| RAM | 200 / 1 / 1 | 40,000 | 8.215 | 17.652 | 18.125 | 40.513 | 40.980 | 0.336 | 500 | 39,777 |
+| RAM | 200 / 1 / 2 | 80,000 | 4,060.799 | 7,650.955 | 8,086.256 | 8,197.193 | 41.264 | 8.383 | 559,835 | 70,172 |
+| RAM | 200 / 1 / 1.5 | 60,000 | 7.112 | 12.655 | 13.141 | 41.280 | 41.144 | 0.339 | 583 | 59,660 |
+
+Latency percentiles describe verified peer copies only, so the failed HDD test's statistics omit deliveries not received by the deadline. Outstanding copies are calculated at each reporting point as cumulative sent × room size minus cumulative verified peer copies and echoes. This is an end-to-end count, not a measurement of a specific server queue. The final sample of the 200-user HDD run is short of the summary by 33 peer copies; final totals use the summary, and sampled backlog uses the interval CSV. The last reporting interval includes drain time. Throughput including drain is conservative and includes the tester's final quiet period.
+
+### Resource utilization
+
+| Storage | Clients / rooms / rate | Server CPU avg / peak (%) | Setup CPU peak (%) | Peak sampled RSS (MiB) | HDD busy avg (%) | System I/O wait (%) | System idle (%) | NIC utilization (%) | Outgoing Mbit/s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HDD | 20 / 1 / 1 | 1.40 / 3.00 | 90 | 11.83 | 27.43† | 6.51 | 86.75 | 0.20 | 1.96 |
+| HDD | 50 / 1 / 1 | 6.20 / 8.00 | 96 | 13.14 | 50.20 | 11.86 | 79.75 | 1.20 | 12.03 |
+| HDD | 100 / 1 / 1 | 18.88 / 22.00 | 97 | 13.37 | 79.94 | 19.09 | 67.37 | 4.40 | 43.98 |
+| HDD | 200 / 1 / 1 | 15.85 / 44.00 | 98 | 13.51 | 82.44 | 19.56 | 67.57 | 3.77 | 37.68 |
+| HDD | 100 / 4 / 1 | 6.90 / 9.00 | 96 | 13.51 | 91.33 | 21.86 | 69.51 | 1.18 | 11.82 |
+| RAM | 100 / 1 / 1 | 15.66 / 17.00 | 100 | 13.30 | 0.55 | 0.13 | 89.13 | 4.17 | 41.75 |
+| RAM | 200 / 1 / 1 | 58.93 / 63.00 | 100 | 13.59 | 0.39 | 0.08 | 75.44 | 16.13 | 161.25 |
+| RAM | 200 / 1 / 2 | 99.07 / 100.00 | 100 | 13.59 | 0.48 | 0.11 | 59.54 | 28.44 | 284.42 |
+| RAM | 200 / 1 / 1.5 | 86.48 / 90.00 | 100 | 13.58 | 0.46 | 0.08 | 64.27 | 23.97 | 239.65 |
+
+Process CPU is normalized to one logical CPU (100% = one fully occupied core), not all four cores. RSS is the maximum sampled process RSS across the full monitoring log (including setup and drain), not total host memory or a measurement of filesystem and kernel socket buffers. The RAM-backed database's memory is not included in process RSS except for mapped pages. Whole-system CPU idle and I/O wait are averages across four cores.
+
+### Diagnostic findings
+
+**Mechanical storage.** On the HDD, 50 active users in a single room (50 submissions/s, 2,500 offered deliveries/s) passed with p95 latency 41.40 ms. At 100 active users, all 600,000 copies arrived, but p95 rose to 3.62 s. At 200, only 596,000 of 2.4 million expected copies arrived by the deadline (24.83%). The drive's average utilization was 82.44%, system I/O wait 19.56% and the server used only 15.85% of one core. This is not a failure of the TCP connection or evidence that all unverified copies were permanently lost.
+
+Splitting 100 users across four rooms reduced the offered fan-out from 10,000 to 2,500 copies/s while maintaining 100 submissions/s. CPU fell from 18.88% to 6.90% and p95 from 3.62 s to 1.41 s, but HDD utilization rose from 79.94% to 91.33%. The physical write rate remained small (about 1.85 MiB/s for four rooms). The source snapshot uses SQLite WAL and calls `RoomDatabase::saveMessage` synchronously before looping over recipient sockets in the `PROT5 MESSAGE` handler. This makes transactional latency a plausible cause of blocked networking. The comparison does not isolate every variable (room histories and access patterns also differ).
+
+**RAM-backed control.** The server was restarted from `/dev/shm/freia-bench-v060` after copying the committed HDD database with SQLite `.backup`. The same binary, protocol and SQLite settings were used. At 100 users, median latency dropped from 1,893.708 ms to 11.260 ms and peak sampled backlog from 30,813 to 246. At 200 users, the 40,000-copy/s workload went from 24.83% completion to 100%, with p95 17.652 ms, while average HDD utilization fell to 0.39%. This strongly supports physical storage as the dominant HDD-run constraint. It is not a perfectly controlled comparison: the database snapshot was taken after the HDD campaign, and the process was restarted. RAM-backed SQLite is volatile and is not a production durability recommendation.
+
+**Single-threaded saturation.** With 200 users in one room, the RAM-backed 1.5 msg/s/user run verified 3,599,800 copies with p95 12.655 ms, average CPU 86.48% of one core and no growing sampled backlog (peak 583). The 2 msg/s/user run saturated one core (99.07% process CPU, 100% peak; core 0 had zero sampled idle time), while the system remained 59.54% idle overall and NIC utilization averaged 28.44%. It accumulated 559,835 outstanding copies at the last regular sample and drained all actual sends in 8.383 s after the 60-second send phase. Observed throughput was about 70,172 copies/s including drain, not the 80,000/s offered. These runs identify a computational constraint under this workload, not an absolute capacity ceiling. Load-generator CPU was not independently monitored.
+
+### Measurement methodology and reproduction
+
+Monitor a dedicated disposable server instance on the target with `pidstat -u -r -d -w -p "$pid" 1`, `mpstat -P ALL 1`, `iostat -dxt -y 1`, and `sar -n DEV,TCP,ETCP 1`. The private headless tester parameters were `--duration 60 --message-size 256`, with client count, room count and rate as in the tables. The tester is not distributed with the public repositories. Build and run the tagged server from a dedicated benchmark directory; use a separate LAN workstation to generate traffic. Do not expose a test instance publicly or use production accounts or data.
+
+CPU, disk and network averages are arithmetic means of the approximately one-second reporting intervals ending in the 60-second local-time windows below. Windows are anchored to the first tester sample (UTC + 1 hour, CET); subsecond alignment is approximate. Setup peak is the maximum sampled process CPU before the traffic window. Peaks are interval averages, not instantaneous readings. All process RSS peaks use the entire log.
+
+| Run | Local-time window (CET) | Process / system CPU / disk / NIC samples |
+| --- | --- | --- |
+| 20 | 03:18:20–03:19:19 | 60 / 60 / 60† / 60 |
+| 50 | 03:24:31–03:25:30 | 60 / 60 / 60 / 60 |
+| 100 | 03:30:18–03:31:17 | 60 / 60 / 60 / 60 |
+| 200 | 03:35:45–03:36:44 | 60 / 60 / 60 / 60 |
+| 100-4rooms | 03:44:10–03:45:09 | 60 / 60 / 60 / 60 |
+| 100-ram | 03:54:00–03:54:59 | 60 / 60 / 60 / 60 |
+| 200-ram | 03:59:06–04:00:05 | 60 / 59 / 60 / 60 |
+| 200-ram-2rate | 04:04:40–04:05:39 | 60 / 60 / 60 / 60 |
+| 200-ram-15rate | 04:12:36–04:13:35 | 60 / 60 / 60 / 60 |
+
+† The first HDD run's `iostat` output lacked timestamps; its 60 disk samples were inferred from report order (zero-based indices 287–346 of 350 device reports). Treat its disk average as approximate. The 200-user RAM run contains 59 rather than 60 system CPU samples in its selected window. No process swap or thread-count series was captured during the automated Yuriko runs; the one-thread baseline and server architecture support the single-thread interpretation, not a continuous thread-count measurement. No zram block I/O was observed in the timestamped traffic windows. No durability recovery, extended endurance, production WAN or graphical-client resource measurements were performed on Yuriko.
+
+### Implications and next steps
+
+The highest tested responsive HDD-backed workload was 50 users in one room at one submission/s/user. The highest tested responsive RAM-backed workload was about 60,000 verified deliveries/s (200 users, 1.5 submissions/s/user, one planned send short); single-thread saturation was observed around 70,000 verified deliveries/s. These are workload-specific LAN observations, not recommended production limits.
+
+Future development should investigate durable transaction batching and an independent persistence worker with explicit commit/acknowledgement semantics, bounded queues and backpressure; parallelize expensive authentication and profile broadcasting before introducing broader concurrency. Preserve security parameters, room isolation, ordering and durable storage. Repeat identical snapshots and workloads on future releases and include recovery and longer endurance tests. A 60-second stress run is not a stability or security audit.
+
+## Campaign overview — all three test hosts
+
+| Host | Automated runs | Verified delivery copies |
+|---|---:|---:|
+| Hazuki | 2 | 390,000 |
+| Celeron-chan | 4 | 271,500 |
+| Yuriko | 9 | 12,918,400 |
+| **Total** | **15** | **13,579,900** |
+
+The aggregate includes successful and incomplete runs, both disk-backed and volatile-storage experiments, and sender echoes. It is not a count of unique messages, TCP packets or error-free deliveries across the entire campaign. See individual runs for failure conditions and measurement limitations.
