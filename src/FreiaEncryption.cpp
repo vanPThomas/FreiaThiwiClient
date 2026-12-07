@@ -56,7 +56,8 @@ std::string FreiaEncryption::base64_decode(const std::string& in)
     return out;
 }
 
-std::string FreiaEncryption::encryptData(const std::string& data, const Key& key) {
+std::string FreiaEncryption::encryptData(const std::string& data, const Key& key)
+{
     // unsigned char key[32];
     // PKCS5_PBKDF2_HMAC(password.c_str(), password.size(), nullptr, 0, 100000, EVP_sha256(), 32, key);
 
@@ -66,7 +67,8 @@ std::string FreiaEncryption::encryptData(const std::string& data, const Key& key
     EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
     if (!ctx) return "";
 
-    if (!EVP_EncryptInit_ex(ctx, EVP_aes_256_cbc(), nullptr, key.data(), iv)) {
+    if (!EVP_EncryptInit_ex(ctx, EVP_aes_256_cbc(), nullptr, key.data(), iv))
+    {
         EVP_CIPHER_CTX_free(ctx);
         return "";
     }
@@ -74,13 +76,15 @@ std::string FreiaEncryption::encryptData(const std::string& data, const Key& key
     int len, ciphertext_len;
     std::vector<unsigned char> ciphertext(data.size() + 16);
 
-    if (!EVP_EncryptUpdate(ctx, ciphertext.data(), &len, (unsigned char*)data.data(), data.size())) {
+    if (!EVP_EncryptUpdate(ctx, ciphertext.data(), &len, (unsigned char*)data.data(), data.size()))
+    {
         EVP_CIPHER_CTX_free(ctx);
         return "";
     }
     ciphertext_len = len;
 
-    if (!EVP_EncryptFinal_ex(ctx, ciphertext.data() + len, &len)) {
+    if (!EVP_EncryptFinal_ex(ctx, ciphertext.data() + len, &len))
+    {
         EVP_CIPHER_CTX_free(ctx);
         return "";
     }
@@ -95,7 +99,8 @@ std::string FreiaEncryption::encryptData(const std::string& data, const Key& key
 }
 
 // Decrypt string with given key
-std::string FreiaEncryption::decryptData(const std::string& data, const Key& key) {
+std::string FreiaEncryption::decryptData(const std::string& data, const Key& key)
+{
     if (data.size() < 16) return "";
     std::string iv_str = data.substr(0, 16);
     std::string ciphertext = data.substr(16);
@@ -104,7 +109,8 @@ std::string FreiaEncryption::decryptData(const std::string& data, const Key& key
     // PKCS5_PBKDF2_HMAC(password.c_str(), password.size(), nullptr, 0, 100000, EVP_sha256(), 32, key);
 
     EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
-    if (!EVP_DecryptInit_ex(ctx, EVP_aes_256_cbc(), nullptr, key.data(), (unsigned char*)iv_str.c_str())) {
+    if (!EVP_DecryptInit_ex(ctx, EVP_aes_256_cbc(), nullptr, key.data(), (unsigned char*)iv_str.c_str()))
+    {
         EVP_CIPHER_CTX_free(ctx);
         return "";
     }
@@ -112,13 +118,15 @@ std::string FreiaEncryption::decryptData(const std::string& data, const Key& key
     int len, plaintext_len;
     std::vector<unsigned char> plaintext(ciphertext.size());
 
-    if (!EVP_DecryptUpdate(ctx, plaintext.data(), &len, (unsigned char*)ciphertext.data(), ciphertext.size())) {
+    if (!EVP_DecryptUpdate(ctx, plaintext.data(), &len, (unsigned char*)ciphertext.data(), ciphertext.size()))
+    {
         EVP_CIPHER_CTX_free(ctx);
         return "";
     }
     plaintext_len = len;
 
-    if (EVP_DecryptFinal_ex(ctx, plaintext.data() + len, &len) <= 0) {
+    if (EVP_DecryptFinal_ex(ctx, plaintext.data() + len, &len) <= 0)
+    {
         EVP_CIPHER_CTX_free(ctx);
         return "";
     }
