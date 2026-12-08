@@ -56,6 +56,8 @@ std::string FreiaEncryption::base64_decode(const std::string& in)
     return out;
 }
 
+// Data encryption
+// TODO: change the encryption type
 std::string FreiaEncryption::encryptData(const std::string& data, const Key& key)
 {
     // unsigned char key[32];
