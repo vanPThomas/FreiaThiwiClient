@@ -4,7 +4,8 @@
 int FreiaUI::theme = 2;
 
 // UI color themes
-const ImVec4 FreiaUI::themes[] = {
+const ImVec4 FreiaUI::themes[] =
+{
     ImVec4(1.0f, 0.0f, 0.5f, 1.0f),    // pink
     ImVec4(1.00f, 0.43f, 0.71f, 1.00f),  // Soft Pink / Magenta
     ImVec4(1.0f, 0.67f, 0.0f, 1.0f),   // amber
@@ -286,7 +287,8 @@ void FreiaUI::renderChatPanel()
                     ImGui::PopTextWrapPos();
             
                     // Auto-scroll only if user is already at bottom
-                    if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f) {
+                    if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f)
+                    {
                         ImGui::SetScrollHereY(1.0f);
                     }
                     
@@ -667,7 +669,8 @@ void FreiaUI::showPopup()
 bool FreiaUI::tryConnectAndConfigure(bool isCreation)
 {
     // Replacing a dropped connection must stop and join its receiver first.
-    if (client) {
+    if (client)
+    {
         client->disconnect();
         delete client;
         client = nullptr;
