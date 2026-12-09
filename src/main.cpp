@@ -3,7 +3,6 @@
 
 int main()
 {
-    
     FreiaUI ui;
     while (ui.render()) {}
     return 0;
